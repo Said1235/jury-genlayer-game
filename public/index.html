@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>GenLayer Jury — AI Multiplayer Debate Game</title>
+<meta name="description" content="Multiplayer debate game judged by AI validators using GenLayer Optimistic Democracy."/>
+<!-- Favicon: scales of justice (different from EngageChain diamond ◈) -->
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2300E5C3'/%3E%3Cstop offset='1' stop-color='%23F59E0B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%230A0F1A'/%3E%3Cg fill='none' stroke='url(%23g)' stroke-width='2' stroke-linecap='round'%3E%3Cline x1='16' y1='5' x2='16' y2='27'/%3E%3Cline x1='9' y1='5' x2='23' y2='5'/%3E%3Cline x1='7' y1='27' x2='25' y2='27'/%3E%3Cellipse cx='10' cy='14' rx='4' ry='2.5'/%3E%3Cellipse cx='22' cy='14' rx='4' ry='2.5'/%3E%3Cline x1='10' y1='7.5' x2='10' y2='11.5'/%3E%3Cline x1='22' y1='7.5' x2='22' y2='11.5'/%3E%3C/g%3E%3C/svg%3E"/>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=JetBrains+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{
+  --bg:#060810;--bg1:#0A0F1A;--bg2:#0F1626;--bg3:#172035;
+  --b1:#1A2540;--b2:#243558;
+  --teal:#00E5C3;--teal2:#00C4A7;--td:rgba(0,229,195,.10);
+  --amber:#F59E0B;--ad:rgba(245,158,11,.10);
+  --red:#F43F5E;--rd:rgba(244,63,94,.10);
+  --green:#10B981;--gd:rgba(16,185,129,.10);
+  --purple:#8B5CF6;
+  --tx:#E2EAF4;--mu:#5B7089;--di:#2E4057;
+  --mn:'JetBrains Mono',monospace;--dp:'Orbitron',sans-serif;--bd:'Inter',sans-serif;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--tx);font-family:var(--bd);font-size:15px;overflow-x:hidden}
+a{color:var(--teal);text-decoration:none}
+
+/* BG */
+.bg-grid{position:fixed;inset:0;z-index:0;pointer-events:none;
+  background-image:linear-gradient(rgba(0,229,195,.018) 1px,transparent 1px),
+  linear-gradient(90deg,rgba(0,229,195,.018) 1px,transparent 1px);background-size:60px 60px}
+.bg-orb{position:fixed;border-radius:50%;filter:blur(100px);pointer-events:none;z-index:0}
+.o1{width:500px;height:500px;background:rgba(0,229,195,.05);top:-150px;left:-100px}
+.o2{width:400px;height:400px;background:rgba(139,92,246,.04);bottom:0;right:-100px}
+
+/* GAME SHELL */
+#shell{display:none;flex-direction:column;height:100vh;overflow:hidden;
+  position:fixed;inset:0;z-index:200;background:var(--bg)}
+#shell.on{display:flex}
+.scr{display:none;flex:1;overflow:auto;min-height:0}
+.scr.on{display:flex}
+
+/* HEADER */
+.hdr{height:52px;display:flex;align-items:center;gap:14px;padding:0 18px;
+  background:rgba(6,8,16,.92);border-bottom:1px solid var(--b1);
+  backdrop-filter:blur(16px);flex-shrink:0}
+.hdr-logo{display:flex;align-items:center;gap:9px;font-family:var(--dp);
+  font-size:13px;font-weight:800;color:#fff;cursor:pointer;flex-shrink:0}
+.hdr-mark{width:28px;height:28px;background:linear-gradient(135deg,var(--teal),var(--amber));
+  border-radius:7px;display:flex;align-items:center;justify-content:center;font-size:16px}
+.tkr{flex:1;overflow:hidden;min-width:0}
+.tkr-i{white-space:nowrap;animation:tkr 24s linear infinite;
+  font-family:var(--mn);font-size:11px;color:var(--mu)}
+@keyframes tkr{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.ti{display:inline-flex;align-items:center;gap:6px;padding:0 22px}
+.ti b{color:var(--teal)}
+.net{display:flex;align-items:center;gap:6px;font-family:var(--mn);font-size:10px;
+  color:var(--mu);padding:4px 11px;border-radius:20px;background:var(--bg2);
+  border:1px solid var(--b1);flex-shrink:0}
+.ndot{width:6px;height:6px;border-radius:50%;background:var(--green);
+  animation:pd 2s ease-in-out infinite}
+@keyframes pd{0%,100%{box-shadow:0 0 0 0 rgba(16,185,129,.6)}50%{box-shadow:0 0 0 5px rgba(16,185,129,0)}}
+.sbar{height:30px;display:flex;align-items:center;gap:14px;padding:0 18px;
+  background:rgba(6,8,16,.95);border-top:1px solid var(--b1);
+  font-family:var(--mn);font-size:11px;color:var(--mu);flex-shrink:0}
+.sbar b{color:var(--teal)}
+
+/* BUTTONS */
+.btn{font-family:var(--dp);font-size:12px;font-weight:700;padding:9px 18px;
+  border-radius:8px;border:none;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:7px;
+  transition:all .2s;letter-spacing:.02em;white-space:nowrap;text-decoration:none}
+.bp{background:var(--teal);color:var(--bg)}
+.bp:hover{opacity:.88;transform:translateY(-1px);box-shadow:0 8px 28px rgba(0,229,195,.3)}
+.bp:disabled{opacity:.35;cursor:not-allowed;transform:none;box-shadow:none}
+.bg2{background:transparent;color:var(--tx);border:1px solid var(--b2)}
+.bg2:hover{border-color:var(--teal);color:var(--teal);background:var(--td)}
+.ba{background:var(--amber);color:var(--bg)}
+.ba:hover{opacity:.9;transform:translateY(-1px)}
+.bfull{width:100%}
+.bsm{padding:6px 13px;font-size:11px}
+.blg{font-size:14px;padding:13px 28px}
+
+/* INPUTS */
+.fi{display:flex;flex-direction:column;gap:5px}
+.fi label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--mu);font-family:var(--mn)}
+.fi input,.fi textarea{background:var(--bg2);border:1px solid var(--b1);
+  border-radius:8px;padding:9px 13px;color:var(--tx);font-size:14px;
+  font-family:var(--bd);outline:none;transition:border-color .2s;width:100%}
+.fi input:focus,.fi textarea:focus{border-color:var(--teal)}
+.fi input::placeholder,.fi textarea::placeholder{color:var(--di)}
+
+/* TOASTS */
+.tw{position:fixed;bottom:10px;right:16px;z-index:9000;
+  display:flex;flex-direction:column;gap:7px;align-items:flex-end}
+.t{padding:10px 16px;border-radius:8px;font-size:13px;max-width:280px;
+  line-height:1.5;animation:tin .3s ease;border:1px solid var(--b2);background:var(--bg2)}
+@keyframes tin{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:none}}
+.t.ok{border-color:rgba(16,185,129,.4);color:var(--green)}
+.t.err{border-color:rgba(244,63,94,.4);color:var(--red)}
+.t.info{border-color:rgba(0,229,195,.3);color:var(--teal)}
+
+/* MODALS */
+.mb{position:fixed;inset:0;z-index:800;background:rgba(0,0,0,.75);
+  backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:20px}
+.mb.open{display:flex}
+.mo{background:var(--bg1);border:1px solid var(--b2);border-radius:16px;
+  padding:26px;width:100%;max-width:400px;display:flex;flex-direction:column;gap:14px}
+.mo h3{font-family:var(--dp);font-size:14px;font-weight:700;color:#fff}
+
+/* COUNTDOWN */
+#cdo{position:fixed;inset:0;z-index:700;background:rgba(6,8,16,.92);
+  backdrop-filter:blur(12px);display:none;align-items:center;justify-content:center;
+  flex-direction:column;gap:18px}
+#cdo.on{display:flex}
+.cdn{font-family:var(--dp);font-size:96px;font-weight:900;color:var(--teal);
+  line-height:1;animation:cpop .6s ease}
+@keyframes cpop{from{transform:scale(1.4);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* ═══ LANDING ════════════════════════════════════════════ */
+#land{position:relative;z-index:1}
+.lnav{position:sticky;top:0;z-index:100;height:58px;
+  display:flex;align-items:center;justify-content:space-between;padding:0 5%;
+  background:rgba(6,8,16,.9);border-bottom:1px solid var(--b1);backdrop-filter:blur(20px)}
+.lnav-logo{display:flex;align-items:center;gap:10px;
+  font-family:var(--dp);font-size:14px;font-weight:800;color:#fff}
+.lnav-mark{width:30px;height:30px;background:linear-gradient(135deg,var(--teal),var(--amber));
+  border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:17px}
+.lnav-links{display:flex;align-items:center;gap:2px}
+.ll{font-family:var(--dp);font-size:11px;font-weight:600;color:var(--mu);
+  padding:6px 13px;border-radius:6px;text-decoration:none;cursor:pointer;transition:all .2s}
+.ll:hover{color:var(--tx);background:var(--bg2)}
+
+/* Hero */
+.hero{min-height:calc(100vh - 58px);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;padding:60px 5% 80px;
+  text-align:center;gap:22px;position:relative}
+.hero::before{content:'';position:absolute;inset:0;
+  background:radial-gradient(ellipse 80% 60% at 50% 0%,rgba(0,229,195,.07),transparent 70%);
+  pointer-events:none}
+.hero-badge{display:inline-flex;align-items:center;gap:8px;font-family:var(--mn);
+  font-size:11px;letter-spacing:.14em;color:var(--teal);
+  padding:5px 15px;border:1px solid rgba(0,229,195,.35);border-radius:20px;
+  background:rgba(0,229,195,.06)}
+.bdot{width:6px;height:6px;border-radius:50%;background:var(--teal);animation:pd 2s ease-in-out infinite}
+.hero-icon{font-size:60px;animation:fl 4s ease-in-out infinite}
+@keyframes fl{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+.h1{font-family:var(--dp);font-size:clamp(36px,7vw,76px);
+  font-weight:900;letter-spacing:-2px;color:#fff;line-height:1.0}
+.h1 em{font-style:normal;background:linear-gradient(135deg,var(--teal),var(--amber));
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.h2{font-size:clamp(14px,1.8vw,18px);color:var(--mu);max-width:540px;line-height:1.75}
+.h2 strong{color:var(--tx)}
+.cta-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:center}
+.cta-row .blg{font-size:14px}
+.cta-row .bp{box-shadow:0 0 36px rgba(0,229,195,.22)}
+.cta-row .bp:hover{box-shadow:0 0 56px rgba(0,229,195,.38)}
+
+/* Contract badge */
+.cbadge{display:flex;align-items:center;gap:10px;background:var(--bg1);
+  border:1px solid rgba(0,229,195,.22);border-radius:10px;
+  padding:9px 15px;font-family:var(--mn);font-size:11px}
+.cbdot{width:7px;height:7px;border-radius:50%;background:var(--teal);
+  animation:pd 2s ease-in-out infinite;flex-shrink:0}
+.cb-lbl{color:var(--mu)}
+.cb-addr{color:var(--teal);letter-spacing:.04em}
+
+/* Stats strip */
+.stats{display:flex;border-top:1px solid var(--b1);border-bottom:1px solid var(--b1);background:var(--bg1)}
+.stat{flex:1;padding:20px 14px;text-align:center;border-right:1px solid var(--b1)}
+.stat:last-child{border-right:none}
+.sv{font-family:var(--dp);font-size:clamp(18px,3vw,30px);font-weight:900;color:#fff;line-height:1}
+.sv span{color:var(--teal)}
+.sl{font-family:var(--mn);font-size:11px;color:var(--mu);margin-top:5px}
+
+/* Sections */
+.lsec{padding:72px 5%;max-width:1160px;margin:0 auto;width:100%}
+.lsec-alt{padding:72px 5%;background:var(--bg1);
+  border-top:1px solid var(--b1);border-bottom:1px solid var(--b1)}
+.lsec-inner{max-width:1160px;margin:0 auto}
+.slbl{font-family:var(--mn);font-size:10px;letter-spacing:.18em;color:var(--teal);
+  text-transform:uppercase;display:flex;align-items:center;gap:10px;margin-bottom:14px}
+.slbl::after{content:'';flex:0 0 32px;height:1px;background:var(--teal)}
+.stitle{font-family:var(--dp);font-size:clamp(22px,4vw,40px);font-weight:900;
+  letter-spacing:-1px;color:#fff;margin-bottom:10px;line-height:1.1}
+.ssub{font-size:14px;color:var(--mu);max-width:480px;line-height:1.75;margin-bottom:40px}
+
+/* Steps */
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:2px}
+.step{background:var(--bg1);border:1px solid var(--b1);padding:24px 18px;
+  transition:border-color .3s,transform .3s;cursor:default}
+.step:first-child{border-radius:12px 0 0 12px}.step:last-child{border-radius:0 12px 12px 0}
+.step:hover{border-color:var(--teal);transform:translateY(-4px);z-index:1;
+  box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.sn{font-family:var(--dp);font-size:10px;font-weight:700;color:var(--teal);
+  margin-bottom:16px;display:flex;align-items:center;gap:7px}
+.sn::after{content:'';flex:1;height:1px;background:var(--b2)}
+.sico{width:40px;height:40px;border-radius:9px;background:var(--td);
+  border:1px solid rgba(0,229,195,.2);display:flex;align-items:center;justify-content:center;
+  font-size:19px;margin-bottom:12px;transition:background .3s}
+.step:hover .sico{background:rgba(0,229,195,.18);border-color:rgba(0,229,195,.4)}
+.step h3{font-family:var(--dp);font-size:12px;font-weight:700;color:#fff;margin-bottom:6px}
+.step p{font-size:12px;color:var(--mu);line-height:1.65}
+.sbadge{margin-top:10px;font-family:var(--mn);font-size:10px;color:var(--di);
+  padding:2px 8px;border:1px solid var(--b2);border-radius:4px;display:inline-block}
+
+/* Consensus */
+.cg{display:grid;grid-template-columns:1fr 1fr;gap:52px;align-items:center}
+.cfl{display:flex;flex-direction:column;gap:9px}
+.cfr{display:flex;align-items:center;gap:13px;padding:13px 15px;
+  border-radius:10px;background:var(--bg2);border:1px solid var(--b1);transition:border-color .3s}
+.cfr:hover{border-color:rgba(0,229,195,.3)}
+.cfi{width:34px;height:34px;border-radius:8px;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;font-size:15px;background:var(--bg3)}
+.cfb h4{font-family:var(--dp);font-size:11px;font-weight:700;color:#fff;margin-bottom:2px}
+.cfb p{font-size:11.5px;color:var(--mu);line-height:1.6}
+.cfa{text-align:center;font-family:var(--mn);font-size:11px;color:var(--di);padding:2px}
+
+/* Sample prompts */
+.pg{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pc{background:var(--bg2);border:1px solid var(--b1);border-radius:12px;
+  padding:18px;display:flex;flex-direction:column;gap:8px;
+  transition:border-color .3s,transform .3s;cursor:default}
+.pc:hover{border-color:rgba(0,229,195,.3);transform:translateY(-3px)}
+.pc-cat{font-family:var(--mn);font-size:10px;color:var(--teal);letter-spacing:.1em;
+  padding:3px 9px;border:1px solid rgba(0,229,195,.25);border-radius:4px;
+  background:var(--td);width:fit-content}
+.pc-q{font-size:13px;line-height:1.65;color:var(--tx);font-weight:500}
+.pc-h{font-size:11.5px;color:var(--di);font-style:italic}
+
+/* XP table */
+.xpt{width:100%;border-collapse:collapse;margin-top:26px}
+.xpt th{font-family:var(--mn);font-size:10px;letter-spacing:.12em;text-transform:uppercase;
+  color:var(--mu);padding:9px 18px;text-align:left;border-bottom:1px solid var(--b1)}
+.xpt td{padding:12px 18px;border-bottom:1px solid var(--b1);font-size:14px;color:var(--tx)}
+.xpt tr:last-child td{border-bottom:none}
+.xpt tr:hover td{background:var(--bg2)}
+.xr{font-family:var(--dp);font-size:15px;font-weight:800}
+.xp1{color:var(--teal)}.xp2{color:var(--amber)}.xp3{color:var(--purple)}
+.xv{font-family:var(--mn);font-size:15px;font-weight:700;color:var(--teal)}
+
+/* Contract info */
+.cib{background:var(--bg1);border:1px solid rgba(0,229,195,.2);border-radius:14px;
+  padding:22px;display:flex;flex-direction:column;gap:0;max-width:580px;width:100%}
+.cir{display:flex;justify-content:space-between;align-items:center;gap:12px;
+  padding:10px 0;border-bottom:1px solid var(--b1)}
+.cir:last-child{border-bottom:none}
+.cik{font-family:var(--mn);font-size:11px;color:var(--mu)}
+.civ{font-family:var(--mn);font-size:12px;color:var(--tx)}
+.civ.t{color:var(--teal)}.civ.g{color:var(--green)}
+
+/* Final CTA */
+.lfinal{padding:90px 5%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:20px}
+.lfinal h2{font-family:var(--dp);font-size:clamp(26px,5vw,52px);
+  font-weight:900;letter-spacing:-1.5px;color:#fff;line-height:1.05}
+.lfinal h2 em{font-style:normal;color:var(--teal)}
+.lfinal p{font-size:14px;color:var(--mu);max-width:420px;line-height:1.75}
+
+.lfooter{padding:18px 5%;border-top:1px solid var(--b1);
+  display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
+  font-size:11px;color:var(--mu);font-family:var(--mn)}
+
+/* ═══ ENTER MODAL ════════════════════════════════════════ */
+.etabs{display:flex;gap:2px;background:var(--bg2);border-radius:8px;padding:3px}
+.etab{flex:1;text-align:center;padding:7px;border-radius:6px;
+  font-family:var(--dp);font-size:11px;font-weight:700;color:var(--mu);cursor:pointer;transition:all .2s}
+.etab.on{background:var(--teal);color:var(--bg)}
+.ep{display:none;flex-direction:column;gap:11px}
+.ep.on{display:flex}
+.orl{display:flex;align-items:center;gap:10px;color:var(--di);font-size:12px}
+.orl::before,.orl::after{content:'';flex:1;height:1px;background:var(--b1)}
+.two{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+
+/* ═══ LOBBY ══════════════════════════════════════════════ */
+#scr-lobby{flex-direction:column}
+.lw{flex:1;display:grid;grid-template-columns:1fr 290px;overflow:hidden;min-height:0}
+.lm{padding:22px;overflow-y:auto;display:flex;flex-direction:column;gap:16px}
+.ls{padding:18px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;
+  background:var(--bg1);border-left:1px solid var(--b1)}
+.rcb{background:var(--bg2);border:1px solid var(--b2);border-radius:12px;
+  padding:16px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cv{font-family:var(--dp);font-size:28px;font-weight:900;color:var(--teal);letter-spacing:.14em}
+.cl{font-size:11px;color:var(--mu);font-family:var(--mn)}
+.sec{font-family:var(--dp);font-size:10px;font-weight:700;
+  color:var(--mu);letter-spacing:.12em;text-transform:uppercase;margin-bottom:7px}
+.pg2{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:7px}
+.ps{background:var(--bg2);border:1px solid var(--b1);border-radius:9px;
+  padding:11px;display:flex;align-items:center;gap:9px}
+.ps.me{border-color:rgba(0,229,195,.4);background:var(--td)}
+.pav{width:32px;height:32px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--dp);font-size:12px;font-weight:800;color:var(--bg)}
+.pnm{font-size:12px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pxp{font-size:11px;color:var(--mu);font-family:var(--mn)}
+.pe{background:var(--bg2);border:1px dashed var(--di);border-radius:9px;
+  padding:11px;display:flex;align-items:center;gap:9px;opacity:.35}
+.peav{width:32px;height:32px;border-radius:50%;background:var(--bg3);flex-shrink:0}
+.rb{background:var(--bg2);border:1px solid var(--b1);border-radius:9px;
+  padding:12px;font-size:12px;color:var(--mu);line-height:1.8}
+.rb b{color:var(--tx)}
+.fd{display:flex;flex-direction:column;gap:4px}
+.fi2{font-size:11px;color:var(--mu);padding:5px 0;
+  border-bottom:1px solid var(--b1);font-family:var(--mn)}
+.fi2 b{color:var(--teal)}
+.op{background:var(--bg2);border:1px solid rgba(0,229,195,.2);border-radius:9px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.op-t{font-family:var(--dp);font-size:10px;color:var(--teal);letter-spacing:.1em;text-transform:uppercase}
+.op-r{display:flex;justify-content:space-between;font-size:11px;font-family:var(--mn)}
+.op-k{color:var(--mu)}.op-v{color:var(--tx)}
+.op-v.t{color:var(--teal)}.op-v.g{color:var(--green)}.op-v.a{color:var(--amber)}
+.op-a{color:var(--teal);font-size:10px;word-break:break-all;margin-top:1px;font-family:var(--mn);line-height:1.5}
+
+/* ═══ GAME ════════════════════════════════════════════════ */
+#scr-game{flex-direction:column}
+.gw{flex:1;display:grid;grid-template-columns:1fr 250px;overflow:hidden;min-height:0}
+.gm{padding:18px;overflow-y:auto;display:flex;flex-direction:column;gap:14px}
+.gs{padding:16px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;
+  background:var(--bg1);border-left:1px solid var(--b1)}
+.rbar{background:var(--bg2);border:1px solid var(--b1);border-radius:9px;
+  padding:11px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.rl{font-size:10px;color:var(--mu);font-family:var(--mn);letter-spacing:.1em}
+.rv{font-family:var(--dp);font-size:16px;font-weight:800;color:#fff}
+.rds{display:flex;gap:5px}
+.rd2{width:10px;height:10px;border-radius:50%;background:var(--bg3);border:1px solid var(--b1);transition:all .4s}
+.rd2.dn{background:var(--teal);border-color:var(--teal)}
+.rd2.cu{background:var(--amber);border-color:var(--amber);animation:dp 1s ease-in-out infinite}
+@keyframes dp{0%,100%{box-shadow:0 0 0 0 rgba(245,158,11,.6)}50%{box-shadow:0 0 0 6px rgba(245,158,11,0)}}
+.tn{font-family:var(--dp);font-size:20px;font-weight:800;color:#fff}
+.tn.red{color:var(--red)}
+.tbw{height:5px;background:var(--bg3);border-radius:3px;overflow:hidden}
+.tb{height:100%;background:linear-gradient(90deg,var(--teal),var(--amber));border-radius:3px;transition:width 1s linear}
+.tb.ur{background:linear-gradient(90deg,var(--amber),var(--red))}
+.ph{display:none;flex-direction:column;gap:13px;animation:fi .3s ease}
+.ph.on{display:flex}
+@keyframes fi{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.prc{background:var(--bg1);border:1px solid var(--b2);border-radius:13px;
+  padding:20px;display:flex;flex-direction:column;gap:11px}
+.catb{display:inline-flex;align-items:center;gap:6px;font-family:var(--mn);
+  font-size:10px;letter-spacing:.12em;color:var(--teal);
+  padding:4px 11px;border:1px solid rgba(0,229,195,.3);border-radius:4px;
+  background:var(--td);width:fit-content}
+.pq{font-size:16px;line-height:1.6;color:#fff;font-weight:500}
+.ph2{font-size:13px;color:var(--mu);padding:8px 13px;
+  background:var(--bg2);border-left:2px solid var(--b2);border-radius:0 8px 8px 0;font-style:italic}
+#ai{background:var(--bg2);border:1px solid var(--b1);border-radius:9px;
+  padding:13px;color:var(--tx);font-size:13px;font-family:var(--bd);
+  resize:none;height:108px;outline:none;line-height:1.65;transition:border-color .2s;width:100%}
+#ai:focus{border-color:var(--teal)}
+#ai:disabled{opacity:.45;cursor:not-allowed}
+.af{display:flex;justify-content:space-between;align-items:center}
+.cc{font-family:var(--mn);font-size:11px;color:var(--mu)}
+.sb2{display:none;align-items:center;gap:6px;font-family:var(--mn);font-size:12px;
+  color:var(--green);padding:5px 11px;border-radius:6px;background:var(--gd);
+  border:1px solid rgba(16,185,129,.3)}
+.sb2.on{display:flex}
+.evp{background:var(--bg1);border:1px solid var(--b2);border-radius:13px;
+  padding:30px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:13px}
+.sp{width:42px;height:42px;border:2px solid var(--b1);border-top-color:var(--teal);
+  border-radius:50%;animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.et{font-family:var(--dp);font-size:14px;font-weight:700;color:#fff}
+.vns{display:flex;gap:9px;flex-wrap:wrap;justify-content:center;margin-top:3px}
+.vn{font-family:var(--mn);font-size:10px;color:var(--mu);
+  padding:4px 11px;border:1px solid var(--b1);border-radius:20px;background:var(--bg2);
+  animation:vb 1.5s ease-in-out infinite}
+.vn:nth-child(2){animation-delay:.35s}.vn:nth-child(3){animation-delay:.7s}
+@keyframes vb{0%,100%{opacity:.4;border-color:var(--b1)}50%{opacity:1;border-color:var(--teal);color:var(--teal)}}
+.rp{background:var(--bg1);border:1px solid var(--b2);border-radius:13px;
+  padding:20px;display:flex;flex-direction:column;gap:13px}
+.vb{background:linear-gradient(135deg,var(--td),rgba(139,92,246,.06));
+  border:1px solid rgba(0,229,195,.25);border-radius:9px;
+  padding:14px;text-align:center;display:flex;flex-direction:column;gap:5px}
+.vt{font-size:14px;color:#fff;line-height:1.5}
+.vw{font-family:var(--dp);font-size:12px;color:var(--teal)}
+.vy{font-size:11px;color:var(--mu);font-style:italic}
+.al{display:flex;flex-direction:column;gap:7px}
+.ac{background:var(--bg2);border:1px solid var(--b1);border-radius:9px;
+  padding:12px;position:relative;overflow:hidden;transition:border-color .3s}
+.ac.w{border-color:rgba(0,229,195,.5)}
+.abar{position:absolute;left:0;top:0;bottom:0;
+  background:linear-gradient(90deg,var(--td),transparent);
+  width:0;transition:width 1s cubic-bezier(.22,1,.36,1)}
+.ac.w .abar{background:linear-gradient(90deg,rgba(0,229,195,.15),transparent)}
+.ah{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;position:relative}
+.anm{font-weight:600;color:#fff;font-size:12px}
+.asc{font-family:var(--mn);font-size:12px;color:var(--teal);font-weight:600}
+.at2{font-size:12px;color:var(--mu);line-height:1.6;position:relative;
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.afb{font-size:11px;color:var(--di);margin-top:4px;font-style:italic;position:relative}
+.axp{font-family:var(--mn);font-size:11px;color:var(--amber);margin-top:3px;position:relative}
+.acr{position:absolute;top:-4px;right:6px;font-size:16px}
+.nl{font-size:12px;color:var(--di);text-align:center;font-family:var(--mn)}
+.lb{display:flex;flex-direction:column;gap:5px}
+.lr{display:flex;align-items:center;gap:8px;padding:8px 10px;
+  background:var(--bg2);border:1px solid var(--b1);border-radius:7px;transition:all .3s}
+.lr.r1{border-color:rgba(0,229,195,.4);background:var(--td)}
+.lr.r2{border-color:rgba(245,158,11,.3);background:var(--ad)}
+.lr.r3{border-color:rgba(139,92,246,.3);background:rgba(139,92,246,.06)}
+.lrk{font-family:var(--dp);font-size:12px;font-weight:800;color:var(--mu);width:17px;text-align:center;flex-shrink:0}
+.lr.r1 .lrk{color:var(--teal)}.lr.r2 .lrk{color:var(--amber)}.lr.r3 .lrk{color:var(--purple)}
+.lav{width:24px;height:24px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--dp);font-size:10px;font-weight:800;color:var(--bg)}
+.lnm{flex:1;font-size:12px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lxp{font-family:var(--mn);font-size:11px;color:var(--teal);font-weight:600;flex-shrink:0}
+.st{background:var(--bg2);border:1px solid var(--b1);border-radius:8px;
+  padding:9px;gap:6px;display:flex;flex-direction:column}
+.sp2{height:4px;background:var(--bg3);border-radius:2px;overflow:hidden}
+.sf{height:100%;background:var(--teal);border-radius:2px;transition:width .4s ease}
+.cb2{font-size:11px;color:var(--mu);line-height:1.75;
+  background:var(--bg2);border:1px solid var(--b1);border-radius:8px;padding:11px}
+
+/* FINAL */
+#scr-final{flex-direction:column;align-items:center;justify-content:center;
+  padding:30px 18px;gap:20px;text-align:center}
+.ft{font-family:var(--dp);font-size:clamp(24px,4vw,44px);font-weight:900;color:#fff;line-height:1.1}
+.ft em{font-style:normal;color:var(--teal)}
+.flb{background:var(--bg1);border:1px solid var(--b2);border-radius:15px;
+  padding:20px;width:100%;max-width:440px;display:flex;flex-direction:column;gap:8px}
+.fr{display:flex;align-items:center;gap:12px;padding:12px;
+  border-radius:9px;background:var(--bg2);border:1px solid var(--b1)}
+.fr.f1{background:linear-gradient(135deg,var(--td),rgba(139,92,246,.06));border-color:rgba(0,229,195,.4)}
+.fm{font-size:20px;flex-shrink:0;width:28px;text-align:center}
+.fa{width:36px;height:36px;border-radius:50%;flex-shrink:0;
+  display:flex;align-items:center;justify-content:center;
+  font-family:var(--dp);font-size:14px;font-weight:800;color:var(--bg)}
+.fn{flex:1;font-size:13px;font-weight:600;color:#fff;text-align:left}
+.fx{font-family:var(--dp);font-size:17px;font-weight:800;color:var(--teal)}
+.fxl{font-size:10px;color:var(--mu);font-family:var(--mn)}
+.hr{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;max-width:540px}
+.hc{font-family:var(--mn);font-size:11px;padding:4px 9px;border-radius:4px;
+  background:var(--bg2);border:1px solid var(--b1);color:var(--mu)}
+.hc em{font-style:normal;color:var(--teal)}
+
+/* RESPONSIVE */
+@media(max-width:900px){
+  .steps{grid-template-columns:1fr 1fr;gap:8px}
+  .step:first-child,.step:last-child{border-radius:10px}
+  .cg{grid-template-columns:1fr}.pg{grid-template-columns:1fr}
+  .stats{flex-wrap:wrap}.stat{min-width:50%;border-bottom:1px solid var(--b1);border-right:none}
+  .lw,.gw{grid-template-columns:1fr}.ls,.gs{display:none}
+  .lnav-links{display:none}
+}
+@media(max-width:500px){
+  .steps{grid-template-columns:1fr}
+  .h1{font-size:32px;letter-spacing:-1px}
+  .lm,.gm{padding:13px}
+}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div>
+<div class="bg-orb o1"></div>
+<div class="bg-orb o2"></div>
+
+<!-- COUNTDOWN -->
+<div id="cdo"><div class="cdn" id="cdn">3</div><div style="font-family:var(--dp);font-size:13px;color:var(--mu);letter-spacing:.15em">GAME STARTING</div></div>
+
+<!-- ═══ LANDING ════════════════════════════════════════════════════ -->
+<div id="land">
+  <nav class="lnav">
+    <div class="lnav-logo"><div class="lnav-mark">⚖</div>GenLayer Jury</div>
+    <div class="lnav-links">
+      <span class="ll" onclick="sc('how')">How to Play</span>
+      <span class="ll" onclick="sc('consensus')">Consensus</span>
+      <span class="ll" onclick="sc('prompts')">Prompts</span>
+      <span class="ll" onclick="sc('contract-sec')">Contract</span>
+    </div>
+    <button class="btn bp bsm" onclick="openM()">Play Now →</button>
+  </nav>
+
+  <section class="hero">
+    <div class="hero-badge"><span class="bdot"></span>GenLayer Optimistic Democracy</div>
+    <span class="hero-icon">⚖️</span>
+    <h1 class="h1">The <em>AI Jury</em><br/>Has Spoken</h1>
+    <p class="h2">A <strong>multiplayer debate game</strong> where your argument is judged by independent AI validators that reach consensus on-chain — exactly how GenLayer Intelligent Contracts work.</p>
+    <div class="cta-row">
+      <button class="btn bp blg" onclick="openM()">⚖ Enter the Courtroom</button>
+      <button class="btn bg2 blg" onclick="soloLand()">🤖 Solo vs Bots</button>
+    </div>
+    <div class="cbadge">
+      <span class="cbdot"></span>
+      <span class="cb-lbl">Contract live on studionet</span>
+      <span class="cb-addr" id="hero-addr">0x6A125C24…39142C</span>
+      <button class="btn bg2 bsm" onclick="copyAddr()">Copy</button>
+    </div>
+  </section>
+
+  <div class="stats">
+    <div class="stat"><div class="sv"><span>5</span></div><div class="sl">Rounds per game</div></div>
+    <div class="stat"><div class="sv"><span>35</span>s</div><div class="sl">Per round</div></div>
+    <div class="stat"><div class="sv"><span>8</span></div><div class="sl">Max players</div></div>
+    <div class="stat"><div class="sv"><span>100</span></div><div class="sl">XP to win round</div></div>
+    <div class="stat"><div class="sv"><span>3</span></div><div class="sl">AI Validators</div></div>
+  </div>
+
+  <div id="how"><div class="lsec">
+    <div class="slbl">How to play</div>
+    <h2 class="stitle">Five steps to the verdict</h2>
+    <p class="ssub">Each game lasts under 10 minutes. No wallet required to play.</p>
+    <div class="steps">
+      <div class="step"><div class="sn">01</div><div class="sico">⚖️</div><h3>Create or Join</h3><p>Create a room and share the 5-letter code. Or jump into an existing room instantly.</p><span class="sbadge">2–8 players</span></div>
+      <div class="step"><div class="sn">02</div><div class="sico">💬</div><h3>Read Question</h3><p>Each round presents a debate prompt — governance, NFT disputes, AI ethics, creative challenges.</p><span class="sbadge">10 categories</span></div>
+      <div class="step"><div class="sn">03</div><div class="sico">✍️</div><h3>Write Argument</h3><p>35 seconds to type your best answer. Quality, originality, and persuasiveness all count.</p><span class="sbadge">max 1000 chars</span></div>
+      <div class="step"><div class="sn">04</div><div class="sico">⬡</div><h3>AI Deliberates</h3><p>Multiple validators independently evaluate all answers and reach consensus via Optimistic Democracy.</p><span class="sbadge">gl.eq_principle</span></div>
+      <div class="step"><div class="sn">05</div><div class="sico">🏆</div><h3>Verdict &amp; XP</h3><p>The winning argument is announced with AI reasoning. XP is awarded. Repeat for 5 rounds.</p><span class="sbadge">+100 XP winner</span></div>
+    </div>
+  </div></div>
+
+  <div id="consensus"><div class="lsec-alt"><div class="lsec-inner">
+    <div class="cg">
+      <div>
+        <div class="slbl">GenLayer Tech</div>
+        <h2 class="stitle">Optimistic Democracy<br/>in a game</h2>
+        <p class="ssub">Every round mirrors how real Intelligent Contracts work — multiple validators execute independently and agree through the Equivalence Principle.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button class="btn bp" onclick="openM()">Play now →</button>
+          <a href="https://docs.genlayer.com" target="_blank" rel="noopener" class="btn bg2">GenLayer Docs ↗</a>
+        </div>
+      </div>
+      <div class="cfl">
+        <div class="cfr"><div class="cfi">✍️</div><div class="cfb"><h4>Answers on-chain</h4><p>Players submit answers via <code style="font-family:var(--mn);font-size:10px;color:var(--teal)">submit_answer()</code>. Stored permanently.</p></div></div>
+        <div class="cfa">↓ evaluate_round() called</div>
+        <div class="cfr"><div class="cfi">⬡</div><div class="cfb"><h4>Leader proposes</h4><p>One validator calls <code style="font-family:var(--mn);font-size:10px;color:var(--teal)">gl.nondet.exec_prompt()</code> and proposes a ranking.</p></div></div>
+        <div class="cfa">↓ validators verify independently</div>
+        <div class="cfr"><div class="cfi">🔄</div><div class="cfb"><h4>Independent check</h4><p>Other validators execute the same prompt. Semantically equivalent = consensus.</p></div></div>
+        <div class="cfa">↓ gl.eq_principle.strict_eq()</div>
+        <div class="cfr" style="border-color:rgba(0,229,195,.3);background:var(--td)"><div class="cfi">⛓️</div><div class="cfb"><h4>Result on-chain</h4><p>Verdict, winner, and XP written permanently — verifiable by anyone, forever.</p></div></div>
+      </div>
+    </div>
+  </div></div></div>
+
+  <div id="prompts"><div class="lsec">
+    <div class="slbl">Sample rounds</div>
+    <h2 class="stitle">What will you debate?</h2>
+    <p class="ssub">10 categories rotate every game. Here's a sample from the prompt library.</p>
+    <div class="pg">
+      <div class="pc"><span class="pc-cat">🏛️ DAO Governance</span><p class="pc-q">"A DAO has 1000 members. 600 vote YES but the 400 NOs hold 70% of tokens. Should the proposal pass?"</p><p class="pc-h">💡 Democratic vs plutocratic arguments</p></div>
+      <div class="pc"><span class="pc-cat">🖼 NFT Dispute</span><p class="pc-q">"User A minted an NFT in January. User B proves they created the original artwork in December. Who owns it?"</p><p class="pc-h">💡 On-chain proof vs creative ownership</p></div>
+      <div class="pc"><span class="pc-cat">🤖 AI Ethics</span><p class="pc-q">"An AI validator consistently outperforms humans. Should humans be removed from the consensus process?"</p><p class="pc-h">💡 Trust, accountability, decentralization</p></div>
+      <div class="pc"><span class="pc-cat">✨ Creative</span><p class="pc-q">"Invent a blockchain consensus mechanism using an analogy from nature. Name it and explain how it works."</p><p class="pc-h">💡 Original and technically plausible</p></div>
+      <div class="pc"><span class="pc-cat">💬 Persuasion</span><p class="pc-q">"Your grandma asks: 'Why should I care about blockchain?' Give the best non-technical answer."</p><p class="pc-h">💡 No jargon — everyday language</p></div>
+      <div class="pc"><span class="pc-cat">🔮 Futurism</span><p class="pc-q">"Write a fake news headline from 2035 about a major world event caused by a smart contract."</p><p class="pc-h">💡 Believable and slightly alarming</p></div>
+    </div>
+  </div></div>
+
+  <div class="lsec-alt"><div class="lsec-inner">
+    <div class="slbl">XP System</div>
+    <h2 class="stitle">Every argument earns rewards</h2>
+    <p class="ssub" style="margin-bottom:0">XP awarded each round based on AI jury ranking.</p>
+    <table class="xpt">
+      <thead><tr><th>Rank</th><th>XP per Round</th><th>Notes</th></tr></thead>
+      <tbody>
+        <tr><td><span class="xr xp1">1st</span></td><td><span class="xv">+100 XP</span></td><td>Best argument — AI jury crown 👑</td></tr>
+        <tr><td><span class="xr xp2">2nd</span></td><td><span class="xv" style="color:var(--amber)">+70 XP</span></td><td>Strong runner-up</td></tr>
+        <tr><td><span class="xr xp3">3rd</span></td><td><span class="xv" style="color:var(--purple)">+50 XP</span></td><td>Solid argumentation</td></tr>
+        <tr><td><span class="xr" style="color:var(--mu)">4th</span></td><td><span class="xv" style="color:var(--mu)">+30 XP</span></td><td>Good participation</td></tr>
+        <tr><td><span class="xr" style="color:var(--di)">5th+</span></td><td><span class="xv" style="color:var(--di)">+10 XP</span></td><td>Showed up!</td></tr>
+      </tbody>
+    </table>
+  </div></div>
+
+  <div id="contract-sec"><div class="lsec">
+    <div class="slbl">On-Chain</div>
+    <h2 class="stitle">Deployed on GenLayer</h2>
+    <p class="ssub">The game logic lives inside an Intelligent Contract on GenLayer studionet. Every round result is stored permanently on-chain.</p>
+    <div class="cib">
+      <div class="cir"><span class="cik">Contract Address</span><span class="civ t" style="font-size:11px">0x6A125C24ad52e49352Fd6301acb9567A0039142C</span></div>
+      <div class="cir"><span class="cik">Network</span><span class="civ">GenLayer Studionet</span></div>
+      <div class="cir"><span class="cik">Language</span><span class="civ">Python + GenLayer SDK</span></div>
+      <div class="cir"><span class="cik">AI Method</span><span class="civ t">gl.nondet.exec_prompt()</span></div>
+      <div class="cir"><span class="cik">Consensus</span><span class="civ t">gl.eq_principle.strict_eq()</span></div>
+      <div class="cir"><span class="cik">Status</span><span class="civ g">● Live</span></div>
+    </div>
+  </div></div>
+
+  <div class="lfinal">
+    <h2>Ready to face<br/><em>the jury?</em></h2>
+    <p>Create a room, invite friends, and let the AI decide who argues best.</p>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center">
+      <button class="btn bp blg" onclick="openM()">⚖ Enter the Courtroom</button>
+      <button class="btn bg2 blg" onclick="soloLand()">🤖 Solo vs Bots</button>
+    </div>
+  </div>
+
+  <footer class="lfooter">
+    <span>⚖ GenLayer Jury v1 · Optimistic Democracy</span>
+    <span style="font-size:10px">Contract: 0x6A125C24ad52e49352Fd6301acb9567A0039142C · Studionet</span>
+    <a href="https://docs.genlayer.com" target="_blank" rel="noopener" style="color:var(--teal)">GenLayer Docs ↗</a>
+  </footer>
+</div>
+
+<!-- ═══ ENTER MODAL ════════════════════════════════════════════════ -->
+<div class="mb" id="enter-m">
+  <div class="mo" style="max-width:420px">
+    <div style="display:flex;align-items:center;justify-content:space-between">
+      <h3>⚖ Enter the Courtroom</h3>
+      <button class="btn bg2 bsm" onclick="closeM()">✕</button>
+    </div>
+    <div class="etabs">
+      <div class="etab on" onclick="etab('create',this)">Create Room</div>
+      <div class="etab" onclick="etab('join',this)">Join Room</div>
+    </div>
+    <div class="ep on" id="ep-create">
+      <div class="fi"><label>Your Name</label><input id="pname" type="text" placeholder="e.g. CryptoJudge42" maxlength="20" autocomplete="off"/></div>
+      <div class="fi"><label>Wallet <span style="color:var(--di);font-size:10px">(optional)</span></label><input id="pwallet" type="text" placeholder="0x... or leave blank" autocomplete="off"/></div>
+      <button class="btn bp bfull" id="btn-create">⚖ Create Room</button>
+    </div>
+    <div class="ep" id="ep-join">
+      <div class="fi"><label>Your Name</label><input id="jname" type="text" placeholder="e.g. BlockJuror99" maxlength="20" autocomplete="off"/></div>
+      <div class="fi"><label>Room Code</label><input id="rcode" type="text" placeholder="ABCDE" maxlength="7" style="text-transform:uppercase;letter-spacing:.15em;font-family:var(--mn)" autocomplete="off"/></div>
+      <button class="btn ba bfull" id="btn-join">Join Room →</button>
+    </div>
+    <div style="font-size:11px;color:var(--di);text-align:center;font-family:var(--mn)">No wallet needed · MetaMask auto-detected</div>
+  </div>
+</div>
+
+<!-- WALLET MODAL -->
+<div class="mb" id="wallet-m">
+  <div class="mo">
+    <h3>Connect Wallet</h3>
+    <div class="fi"><label>Wallet Address</label><input id="m-wallet" type="text" placeholder="0x…"/></div>
+    <div style="display:flex;gap:10px">
+      <button class="btn bp" id="m-ok">Save</button>
+      <button class="btn bg2" id="m-no">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══ GAME SHELL ═════════════════════════════════════════════════ -->
+<div id="shell">
+  <div class="hdr">
+    <div class="hdr-logo" onclick="exitGame()"><div class="hdr-mark">⚖</div>GenLayer Jury<span style="font-size:9px;letter-spacing:.14em;color:var(--mu);background:var(--bg2);border:1px solid var(--b1);padding:2px 7px;border-radius:4px">v1</span></div>
+    <div class="tkr"><div class="tkr-i">
+      <span class="ti">Optimistic Democracy <b>active</b></span>
+      <span class="ti">AI Validators <b>online</b></span>
+      <span class="ti">Equivalence Principle <b>enforced</b></span>
+      <span class="ti">Contract <b>0x6A12…142C</b></span>
+      <span class="ti">Round XP <b>+100/+70/+50</b></span>
+      <span class="ti">Optimistic Democracy <b>active</b></span>
+      <span class="ti">AI Validators <b>online</b></span>
+      <span class="ti">Equivalence Principle <b>enforced</b></span>
+      <span class="ti">Contract <b>0x6A12…142C</b></span>
+      <span class="ti">Round XP <b>+100/+70/+50</b></span>
+    </div></div>
+    <div class="net"><span class="ndot"></span>Studionet</div>
+    <button class="btn bg2 bsm" id="wallet-btn" style="flex-shrink:0">⬡ Wallet</button>
+  </div>
+
+  <!-- LOBBY -->
+  <div class="scr" id="scr-lobby">
+    <div class="lw">
+      <div class="lm">
+        <div class="rcb">
+          <div><div class="cl">Share this code</div><div class="cv" id="lobby-code">–––––</div></div>
+          <div style="display:flex;gap:7px;flex-wrap:wrap">
+            <button class="btn bg2 bsm" id="btn-copy">Copy Code</button>
+            <button class="btn bp bsm" id="btn-start" style="display:none">▶ Start</button>
+            <span id="hw" style="font-size:12px;color:var(--mu);align-self:center;display:none">Waiting for host…</span>
+          </div>
+        </div>
+        <div>
+          <div class="sec">Players (<span id="pcnt">0</span>/8)</div>
+          <div class="pg2" id="pgrid"></div>
+        </div>
+        <div class="rb"><b>How it works:</b> 5 rounds · 35s each · AI jury evaluates every answer<br/><b style="color:var(--teal)">Optimistic Democracy</b>: validators reach consensus independently<br/>XP: <b>1st→100</b> · <b>2nd→70</b> · <b>3rd→50</b> · 4th→30 · rest→10<br/>Tip: <b style="color:var(--amber)">Ctrl+Enter</b> to submit quickly</div>
+      </div>
+      <div class="ls">
+        <div class="sec">Activity</div>
+        <div class="fd" id="feed"><div class="fi2" style="opacity:.4">Waiting for players…</div></div>
+        <div class="op">
+          <div class="op-t">On-Chain</div>
+          <div class="op-r"><span class="op-k">Contract</span></div>
+          <div class="op-a">0x6A125C24ad52e49352Fd6301acb9567A0039142C</div>
+          <div class="op-r"><span class="op-k">Network</span><span class="op-v">Studionet</span></div>
+          <div class="op-r"><span class="op-k">Status</span><span class="op-v g">● Live</span></div>
+          <div class="op-r"><span class="op-k">AI</span><span class="op-v t">exec_prompt</span></div>
+          <div class="op-r"><span class="op-k">Consensus</span><span class="op-v t">strict_eq</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME -->
+  <div class="scr" id="scr-game">
+    <div class="gw">
+      <div class="gm">
+        <div class="rbar">
+          <div><div class="rl">ROUND</div><div class="rv"><span id="g-rnd">1</span>/<span id="g-tot">5</span></div></div>
+          <div class="rds" id="g-dots"></div>
+          <div style="text-align:right"><div class="rl">TIME</div><div class="tn" id="g-tmr">35</div></div>
+        </div>
+        <div class="tbw"><div class="tb" id="g-tb" style="width:100%"></div></div>
+        <!-- Round -->
+        <div class="ph on" id="ph-round">
+          <div class="prc">
+            <div class="catb" id="g-cat">CATEGORY</div>
+            <div class="pq" id="g-q">Loading…</div>
+            <div class="ph2" id="g-hint"></div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:9px">
+            <label style="font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);font-family:var(--mn)">Your Answer</label>
+            <textarea id="ai" placeholder="Type your best argument… (Ctrl+Enter to submit)" maxlength="1000"></textarea>
+            <div class="af">
+              <span class="cc"><span id="cn">0</span>/1000</span>
+              <span class="sb2" id="sbd">✓ Submitted</span>
+            </div>
+            <button class="btn bp" id="btn-sub">Submit Answer →</button>
+          </div>
+        </div>
+        <!-- Evaluating -->
+        <div class="ph" id="ph-eval">
+          <div class="evp">
+            <div class="sp"></div>
+            <div class="et">AI Jury Deliberating…</div>
+            <div style="font-size:13px;color:var(--mu)">Multiple validators evaluate independently</div>
+            <div class="vns"><span class="vn">validator-01</span><span class="vn">validator-02</span><span class="vn">validator-03</span></div>
+          </div>
+        </div>
+        <!-- Results -->
+        <div class="ph" id="ph-res">
+          <div class="rp">
+            <div class="vb">
+              <div class="vt" id="r-vrd">–</div>
+              <div class="vw" id="r-win">–</div>
+              <div class="vy" id="r-why">–</div>
+            </div>
+            <div class="sec">All Answers</div>
+            <div class="al" id="ans-list"></div>
+            <div class="nl">Next round in <span id="nxt" style="color:var(--amber)">12</span>s…</div>
+          </div>
+        </div>
+      </div>
+      <div class="gs">
+        <div class="sec">Leaderboard</div>
+        <div class="lb" id="g-lb"></div>
+        <div class="sec" style="margin-top:6px">Submissions</div>
+        <div class="st">
+          <div style="display:flex;justify-content:space-between;font-family:var(--mn);font-size:11px;color:var(--mu)">
+            <span>Answered</span><span style="color:var(--teal)"><span id="sc2">0</span>/<span id="st2">?</span></span>
+          </div>
+          <div class="sp2"><div class="sf" id="sf2" style="width:0%"></div></div>
+        </div>
+        <div class="sec" style="margin-top:6px">Consensus</div>
+        <div class="cb2">
+          <span style="color:var(--teal)">Optimistic Democracy</span> — each validator evaluates independently.<br/><br/>
+          <span style="color:var(--amber)">Equivalence Principle</span> — semantically similar verdicts are accepted.<br/><br/>
+          <span style="color:var(--mu);font-family:var(--mn);font-size:10px">0x6A12…142C</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FINAL -->
+  <div class="scr" id="scr-final">
+    <h1 class="ft">Game Over —<br/><em>Jury Adjourned</em></h1>
+    <p id="final-msg" style="font-size:14px;color:var(--mu);max-width:400px;line-height:1.7">The votes are counted.</p>
+    <div class="flb" id="final-lb"><div class="sec">Final Rankings</div></div>
+    <div class="hr" id="final-hist"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
+      <button class="btn bp" id="btn-again">Play Again</button>
+      <button class="btn bg2" id="btn-home">← Home</button>
+    </div>
+  </div>
+
+  <div class="sbar"><span>⚖ GenLayer Jury</span><span id="sb-msg">Ready</span><span style="margin-left:auto;display:none" id="xp-d">XP: <b id="xp-v">0</b></span></div>
+</div>
+
+<!-- TOASTS -->
+<div class="tw" id="toasts"></div>
+
+<script>
+const CONTRACT = '0x6A125C24ad52e49352Fd6301acb9567A0039142C';
+const RPC      = 'https://studio.genlayer.com:8443/api';
+const ZERO     = '0x0000000000000000000000000000000000000000';
+
+const S={socket:null,name:'',wallet:null,room:null,host:false,xp:0,
+  tiI:null,tiS:35,nxI:null,cdI:null};
+
+// ── GenLayer read (no wallet needed) ──────────────────────────────────
+async function glRead(method,args=[]){
+  try{
+    const r=await fetch(RPC,{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({jsonrpc:'2.0',id:Date.now(),method:'gen_call',
+        params:[{from:ZERO,to:CONTRACT,type:'read',data:{function:method,args},status:'accepted'}]})});
+    const j=await r.json();
+    if(j.error) throw new Error(j.error.message);
+    return j.result;
+  }catch(e){console.warn('glRead:',e.message);return null;}
+}
+
+// ── Socket ────────────────────────────────────────────────────────────
+function boot(){
+  S.socket=io();
+  S.socket.on('connect',()=>sb('Connected · '+CONTRACT.slice(0,10)+'…'));
+  S.socket.on('disconnect',()=>{sb('Disconnected');toast('Disconnected','err')});
+  S.socket.on('error_msg',m=>toast(m,'err'));
+
+  S.socket.on('room_joined',({code,isHost,room})=>{
+    S.room=code;S.host=isHost;
+    closeM();showShell();showScr('lobby');
+    rebuildLobby(room);
+    g('btn-start').style.display=isHost?'':'none';
+    g('hw').style.display=isHost?'none':'';
+    sb(`Room ${code} · ${CONTRACT.slice(0,8)}…`);
+    toast(`Joined room ${code}!`,'ok');
+  });
+  S.socket.on('player_joined',({room,player})=>{rebuildLobby(room);feed(`<b>${esc(player)}</b> joined`)});
+  S.socket.on('player_disconnected',({room,playerName})=>{rebuildLobby(room);feed(`${esc(playerName)} left`)});
+  S.socket.on('game_reset',({room})=>{showScr('lobby');rebuildLobby(room);toast('Restarted!','info')});
+  S.socket.on('game_starting',({countdown})=>showCD(countdown));
+  S.socket.on('round_start',({round,totalRounds,prompt,duration})=>{
+    hideCD();showScr('game');showPh('round');
+    buildRound(round,totalRounds,prompt);startTimer(Math.floor(duration/1000));
+    sb(`Round ${round}/${totalRounds} · ${prompt.category}`);
+    g('ai').value='';g('ai').disabled=false;g('btn-sub').disabled=false;
+    g('sbd').classList.remove('on');g('cn').textContent='0';
+    updSub(0,totalRounds);
+  });
+  S.socket.on('answer_submitted',({playerName,answersCount,totalPlayers})=>{
+    updSub(answersCount,totalPlayers);feed(`${esc(playerName)} answered`);
+  });
+  S.socket.on('round_evaluating',()=>{stopTimer();showPh('eval');sb('AI deliberating…')});
+  S.socket.on('round_results',({round,totalRounds,evaluation,answers,leaderboard})=>{
+    showPh('res');buildResults(evaluation,answers);buildLB(leaderboard,'g-lb');
+    const me=leaderboard.find(p=>p.name===S.name);
+    if(me){S.xp=me.xp;updXP();}
+    startNxtCD(12);sb(`Round ${round} results`);
+  });
+  S.socket.on('game_finished',({leaderboard,history})=>{
+    stopTimer();showScr('final');buildFinal(leaderboard,history);
+    const w=leaderboard[0];
+    g('final-msg').textContent=w?`🏆 ${w.name} wins with ${w.xp} XP!`:'Thanks for playing!';
+    sb('Game over!');
+  });
+}
+
+// ── Countdown ─────────────────────────────────────────────────────────
+function showCD(n){
+  const o=g('cdo'),num=g('cdn');o.classList.add('on');num.textContent=n;
+  S.cdI=setInterval(()=>{n--;num.textContent=n>0?n:'▶';
+    num.style.animation='none';void num.offsetWidth;num.style.animation='';
+    if(n<=0)clearInterval(S.cdI);},1000);
+}
+function hideCD(){g('cdo').classList.remove('on');if(S.cdI)clearInterval(S.cdI);}
+
+// ── Timer ─────────────────────────────────────────────────────────────
+function startTimer(s){S.tiS=s;stopTimer();renderT(s,s);
+  S.tiI=setInterval(()=>{S.tiS--;renderT(S.tiS,s);if(S.tiS<=0)stopTimer();},1000);}
+function stopTimer(){if(S.tiI){clearInterval(S.tiI);S.tiI=null;}}
+function renderT(c,t){
+  const d=g('g-tmr'),b=g('g-tb');
+  d.textContent=Math.max(0,c);d.className='tn'+(c<=8?' red':'');
+  b.style.width=Math.max(0,c/t*100)+'%';b.className='tb'+(c<=8?' ur':'');
+}
+function startNxtCD(n){if(S.nxI)clearInterval(S.nxI);
+  const e=g('nxt');if(!e)return;e.textContent=n;
+  S.nxI=setInterval(()=>{n--;if(e)e.textContent=n;if(n<=0)clearInterval(S.nxI);},1000);}
+
+// ── Lobby ─────────────────────────────────────────────────────────────
+function rebuildLobby(room){
+  g('lobby-code').textContent=room.code;g('pcnt').textContent=room.players.length;
+  const grid=g('pgrid');grid.innerHTML='';
+  room.players.forEach(p=>{
+    const me=p.name===S.name;const el=document.createElement('div');
+    el.className='ps'+(me?' me':'');
+    el.innerHTML=`<div class="pav" style="background:${ac(p.name)}">${p.name[0].toUpperCase()}</div>
+      <div><div class="pnm">${esc(p.name)}${p.isHost?' 👑':''}${me?' <span style="font-size:10px;color:var(--teal)">(you)</span>':''}</div>
+      <div class="pxp">${p.xp} XP</div></div>`;
+    grid.appendChild(el);
+  });
+  for(let i=0;i<Math.max(0,3-room.players.length);i++){
+    const el=document.createElement('div');el.className='pe';
+    el.innerHTML='<div class="peav"></div><span style="font-size:12px;color:var(--di)">Waiting…</span>';
+    grid.appendChild(el);
+  }
+}
+function feed(html){
+  const f=g('feed');if(!f)return;
+  const d=document.createElement('div');d.className='fi2';d.innerHTML=html;
+  f.insertBefore(d,f.firstChild);while(f.children.length>25)f.removeChild(f.lastChild);
+}
+
+// ── Round UI ──────────────────────────────────────────────────────────
+function buildRound(round,total,prompt){
+  g('g-rnd').textContent=round;g('g-tot').textContent=total;
+  g('g-cat').textContent=prompt.category;g('g-q').textContent=prompt.question;
+  g('g-hint').textContent=prompt.hint?'💡 '+prompt.hint:'';
+  const dots=g('g-dots');dots.innerHTML='';
+  for(let i=1;i<=total;i++){const d=document.createElement('div');
+    d.className='rd2'+(i<round?' dn':i===round?' cu':'');dots.appendChild(d);}
+}
+function updSub(cnt,tot){
+  g('sc2').textContent=cnt;g('st2').textContent=tot;
+  g('sf2').style.width=tot>0?(cnt/tot*100)+'%':'0%';
+}
+
+// ── Results ───────────────────────────────────────────────────────────
+function buildResults(ev,answers){
+  g('r-vrd').textContent=ev.verdict||'–';
+  g('r-win').textContent=ev.winner?`Winner: ${ev.winner}`:'–';
+  g('r-why').textContent=ev.reasoning||'';
+  const list=g('ans-list');list.innerHTML='';
+  const ranked=(ev.rankings||[]).map(r=>({...r,answer:(answers.find(a=>a.playerName===r.playerName)||{}).answer}));
+  answers.forEach(a=>{if(!ranked.find(r=>r.playerName===a.playerName))
+    ranked.push({playerName:a.playerName,score:0,feedback:'',answer:a.answer,xpGained:5});});
+  ranked.forEach((r,i)=>{
+    const win=r.playerName===ev.winner;
+    const c=document.createElement('div');c.className='ac'+(win?' w':'');
+    c.innerHTML=`<div class="abar"></div>${win?'<div class="acr">👑</div>':''}
+      <div class="ah"><span class="anm">${esc(r.playerName)}</span><span class="asc">${r.score||0}</span></div>
+      <div class="at2">${r.answer?esc(r.answer):'<em style="color:var(--di)">No answer</em>'}</div>
+      <div class="afb">${r.feedback||''}</div>
+      ${r.xpGained?`<div class="axp">+${r.xpGained} XP</div>`:''}`;
+    list.appendChild(c);
+    setTimeout(()=>{const b=c.querySelector('.abar');if(b)b.style.width=(r.score||0)+'%';},120+i*160);
+  });
+}
+function buildLB(lb,id){
+  const el=g(id);if(!el)return;el.innerHTML='';
+  lb.forEach((p,i)=>{
+    const row=document.createElement('div');row.className='lr r'+(i+1);
+    row.innerHTML=`<div class="lrk">${i+1}</div>
+      <div class="lav" style="background:${ac(p.name)}">${p.name[0].toUpperCase()}</div>
+      <div class="lnm">${esc(p.name)}</div><div class="lxp">${p.xp}</div>`;
+    el.appendChild(row);
+  });
+}
+function buildFinal(lb,history){
+  const el=g('final-lb');el.innerHTML='<div class="sec">Final Rankings</div>';
+  const medals=['🥇','🥈','🥉','4️⃣','5️⃣','6️⃣','7️⃣','8️⃣'];
+  lb.forEach((p,i)=>{
+    const row=document.createElement('div');row.className='fr f'+(i+1);
+    row.innerHTML=`<span class="fm">${medals[i]||i+1}</span>
+      <div class="fa" style="background:${ac(p.name)}">${p.name[0].toUpperCase()}</div>
+      <div class="fn">${esc(p.name)}</div>
+      <div><div class="fx">${p.xp}</div><div class="fxl">XP</div></div>`;
+    el.appendChild(row);
+  });
+  const hist=g('final-hist');hist.innerHTML='';
+  (history||[]).forEach(h=>{
+    const c=document.createElement('div');c.className='hc';
+    c.innerHTML=`R${h.round} ${esc(h.category)}: <em>${esc(h.winner||'–')}</em>`;
+    hist.appendChild(c);
+  });
+}
+
+// ── Utils ─────────────────────────────────────────────────────────────
+function g(id){return document.getElementById(id)}
+function showScr(n){document.querySelectorAll('#shell .scr').forEach(s=>s.classList.remove('on'));const s=g('scr-'+n);if(s)s.classList.add('on');}
+function showPh(n){['round','eval','res'].forEach(p=>{const e=g('ph-'+p);if(e)e.classList.remove('on');});const e=g('ph-'+n);if(e){void e.offsetWidth;e.classList.add('on');}}
+function showShell(){g('shell').classList.add('on');g('land').style.display='none';}
+function exitGame(){g('shell').classList.remove('on');g('land').style.display='';S.room=null;S.host=false;S.xp=0;if(g('xp-d'))g('xp-d').style.display='none';sb('Ready');}
+function sb(m){const e=g('sb-msg');if(e)e.textContent=m;}
+function toast(m,type='info'){const w=g('toasts');const t=document.createElement('div');t.className=`t ${type}`;t.textContent=m;w.appendChild(t);setTimeout(()=>t.remove(),4500);}
+function esc(str){const d=document.createElement('div');d.textContent=str;return d.innerHTML;}
+function updXP(){const e=g('xp-d'),v=g('xp-v');if(e)e.style.display='';if(v)v.textContent=S.xp;}
+function ac(name){const c=['linear-gradient(135deg,#00E5C3,#00C4A7)','linear-gradient(135deg,#8B5CF6,#6D28D9)','linear-gradient(135deg,#F59E0B,#D97706)','linear-gradient(135deg,#F43F5E,#BE123C)','linear-gradient(135deg,#10B981,#059669)','linear-gradient(135deg,#3B82F6,#1D4ED8)','linear-gradient(135deg,#EC4899,#BE185D)','linear-gradient(135deg,#F97316,#C2410C)'];let h=0;for(let i=0;i<name.length;i++)h=((h<<5)-h)+name.charCodeAt(i);return c[Math.abs(h)%c.length];}
+function sc(id){const e=document.getElementById(id);if(e)e.scrollIntoView({behavior:'smooth',block:'start'});}
+function copyAddr(){navigator.clipboard.writeText(CONTRACT).catch(()=>{});toast('Copied!','ok');}
+
+// ── Modals ────────────────────────────────────────────────────────────
+function openM(){g('enter-m').classList.add('open')}
+function closeM(){g('enter-m').classList.remove('open')}
+function etab(tab,btn){
+  document.querySelectorAll('.etab').forEach(t=>t.classList.remove('on'));
+  document.querySelectorAll('.ep').forEach(p=>p.classList.remove('on'));
+  btn.classList.add('on');g('ep-'+tab).classList.add('on');
+}
+
+// ── Wallet ────────────────────────────────────────────────────────────
+async function connectWallet(){
+  if(window.ethereum){try{const a=await window.ethereum.request({method:'eth_requestAccounts'});S.wallet=a[0];g('wallet-btn').textContent=S.wallet.slice(0,6)+'…'+S.wallet.slice(-4);toast('Wallet connected!','ok');return;}catch(_){}}
+  g('wallet-m').classList.add('open');
+}
+
+// ── Solo from landing ─────────────────────────────────────────────────
+function soloLand(){
+  const nm='Player_'+Math.random().toString(36).slice(2,5).toUpperCase();
+  S.name=nm;showShell();
+  if(S.socket){S.socket.emit('start_solo',{name:nm,wallet:null});toast('Starting solo…','info');}
+}
+
+// ── Submit answer ─────────────────────────────────────────────────────
+function subAns(){
+  const a=g('ai').value.trim();if(!a){toast('Write something!','err');return;}
+  if(g('ai').disabled)return;
+  S.socket.emit('submit_answer',{code:S.room,answer:a});
+  g('ai').disabled=true;g('btn-sub').disabled=true;g('sbd').classList.add('on');
+  toast('Submitted! ✓','ok');
+}
+
+// ── Main ──────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{
+  boot();
+
+  // Load contract stats
+  glRead('get_stats').then(s=>{ if(s) console.log('Contract stats:',s); }).catch(()=>{});
+
+  g('wallet-btn').addEventListener('click',connectWallet);
+  g('m-ok').addEventListener('click',()=>{const v=g('m-wallet').value.trim();if(v){S.wallet=v;g('wallet-btn').textContent=v.slice(0,6)+'…'+v.slice(-4);g('wallet-m').classList.remove('open');toast('Wallet saved!','ok');}});
+  g('m-no').addEventListener('click',()=>g('wallet-m').classList.remove('open'));
+  g('enter-m').addEventListener('click',e=>{if(e.target===g('enter-m'))closeM();});
+
+  g('btn-create').addEventListener('click',()=>{
+    const nm=g('pname').value.trim();if(!nm){toast('Enter your name','err');return;}
+    S.name=nm;S.wallet=g('pwallet').value.trim()||null;
+    S.socket.emit('create_room',{name:nm,wallet:S.wallet});
+  });
+  g('pname').addEventListener('keydown',e=>{if(e.key==='Enter')g('btn-create').click();});
+
+  g('btn-join').addEventListener('click',()=>{
+    const nm=g('jname').value.trim(),code=g('rcode').value.trim().toUpperCase();
+    if(!nm){toast('Enter your name','err');return;}if(!code){toast('Enter a code','err');return;}
+    S.name=nm;S.socket.emit('join_room',{code,name:nm,wallet:null});
+  });
+  g('rcode').addEventListener('keydown',e=>{if(e.key==='Enter')g('btn-join').click();});
+
+  g('btn-copy').addEventListener('click',()=>{navigator.clipboard.writeText(S.room||'').catch(()=>{});toast('Code copied!','ok');});
+  g('btn-start').addEventListener('click',()=>S.socket.emit('start_game',{code:S.room}));
+
+  g('ai').addEventListener('input',()=>g('cn').textContent=g('ai').value.length);
+  g('btn-sub').addEventListener('click',subAns);
+  g('ai').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter')subAns();});
+
+  g('btn-again').addEventListener('click',()=>{
+    if(S.host)S.socket.emit('restart_game',{code:S.room});
+    else toast('Only host can restart','info');
+  });
+  g('btn-home').addEventListener('click',exitGame);
+});
+</script>
+</body>
+</html>
